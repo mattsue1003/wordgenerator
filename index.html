@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>判斷比圈叉大考驗</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .fade-in {
+            animation: fadeIn 1s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Custom modal for messages */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 0.75rem;
+            text-align: center;
+            max-w: 90%;
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+        }
+        .modal-buttons {
+            margin-top: 1rem;
+        }
+        .loading-spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: #4f46e5;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="p-4 flex flex-col items-center justify-center min-h-screen text-gray-800">
+
+    <!-- Main Game Container -->
+    <div class="bg-white p-8 md:p-12 rounded-2xl shadow-xl max-w-3xl w-full text-center">
+        <!-- Dynamic Title and Subtitle -->
+        <h1 class="text-3xl md:text-4xl font-bold text-indigo-700 mb-2">判斷比圈叉大考驗</h1>
+        <p id="game-mode-text" class="text-lg text-gray-600 mb-8">請輸入判斷關鍵</p>
+
+        <!-- Display Area for the Item -->
+        <div id="item-display" class="fade-in text-5xl md:text-6xl font-bold text-center h-24 flex items-center justify-center transition-all duration-500 ease-in-out">
+            <span id="current-item-text">點擊下方按鈕開始</span>
+        </div>
+
+        <hr class="my-8 border-t border-gray-200">
+        
+        <!-- Subtitle Input Section -->
+        <div class="flex flex-col items-center mb-6">
+            <h2 class="text-2xl font-bold text-indigo-700 mb-2">自訂判斷關鍵</h2>
+            <input type="text" id="custom-subtitle-input" class="w-full p-3 text-center border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all" placeholder="例如：可以吃的 / 健康的 / 用到電的">
+        </div>
+
+        <!-- Controls -->
+        <div class="flex flex-col md:flex-row items-center justify-center space-y-4 md:space-y-0 md:space-x-4">
+            
+            <div class="flex items-center space-x-2">
+                <label for="delay-input" class="text-sm font-medium text-gray-700 whitespace-nowrap">顯示間隔 (秒):</label>
+                <input type="number" id="delay-input" value="3" min="1" class="w-16 p-2 text-center border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+
+            <div class="flex items-center space-x-4 mt-4 md:mt-0">
+                <button id="start-button" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-all transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+                    開始遊戲
+                </button>
+                <button id="add-new-button" class="bg-yellow-400 hover:bg-yellow-500 text-gray-800 font-bold py-3 px-6 rounded-full shadow-lg transition-all transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:ring-offset-2 flex items-center">
+                    <span id="add-button-text">新增新項目</span>
+                    <div id="loading-spinner" class="loading-spinner ml-2 hidden"></div>
+                </button>
+                <button id="reset-button" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-all transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2">
+                    重設遊戲
+                </button>
+            </div>
+        </div>
+
+        <hr class="my-8 border-t border-gray-200">
+
+        <!-- Custom Text Input Section -->
+        <div class="flex flex-col items-center">
+            <h2 class="text-2xl font-bold text-indigo-700 mb-4">使用自訂文字</h2>
+            <textarea id="custom-text-input" rows="3" class="w-full p-4 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all resize-none" placeholder="請在此輸入一串文字，以逗號（，）、頓號（、）或空格分開。例如：蘋果、香蕉、筆、尺"></textarea>
+            <button id="load-custom-text-button" class="mt-4 bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-all transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2">
+                載入文字並開始
+            </button>
+        </div>
+    </div>
+
+    <!-- Custom Modal for Alerts -->
+    <div id="custom-modal" class="modal">
+        <div class="modal-content">
+            <p id="modal-message" class="text-lg font-medium text-gray-700"></p>
+            <div class="modal-buttons">
+                <button id="modal-ok-button" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-full transition-all">
+                    確定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Item list for the default "edible/non-edible" game.
+        const defaultItems = [
+            { text: '蘋果', isEdible: true },
+            { text: '衛生紙', isEdible: false },
+            { text: '麵包', isEdible: true },
+            { text: '釘子', isEdible: false },
+            { text: '雞蛋', isEdible: true },
+            { text: '剪刀', isEdible: false },
+            { text: '米飯', isEdible: true },
+            { text: '蠟筆', isEdible: false },
+            { text: '牛奶', isEdible: true },
+            { text: '肥皂', isEdible: false },
+            { text: '香蕉', isEdible: true },
+            { text: '玩具車', isEdible: false },
+            { text: '魚', isEdible: true },
+            { text: '橡皮擦', isEdible: false },
+            { text: '青菜', isEdible: true },
+            { text: '拖鞋', isEdible: false },
+            { text: '豆腐', isEdible: true },
+            { text: '遙控器', isEdible: false },
+            { text: '餅乾', isEdible: true },
+            { text: '牙刷', isEdible: false },
+            { text: '蛋糕', isEdible: true },
+            { text: '帽子', isEdible: false },
+            { text: '葡萄', isEdible: true },
+            { text: '鑰匙', isEdible: false },
+            { text: '滷肉飯', isEdible: true },
+            { text: '電池', isEdible: false },
+            { text: '柳丁', isEdible: true },
+            { text: '書本', isEdible: false },
+            { text: '豆漿', isEdible: true },
+            { text: '寶特瓶', isEdible: false }
+        ];
+
+        let currentItems = [...defaultItems]; // Start with a copy of the default items
+        let currentIndex = 0;
+        let isPlaying = false;
+        let timeoutId;
+        
+        // DOM elements
+        const gameModeText = document.getElementById('game-mode-text');
+        const itemDisplay = document.getElementById('item-display');
+        const currentItemText = document.getElementById('current-item-text');
+        const delayInput = document.getElementById('delay-input');
+        const startButton = document.getElementById('start-button');
+        const addNewButton = document.getElementById('add-new-button');
+        const resetButton = document.getElementById('reset-button');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const modal = document.getElementById('custom-modal');
+        const modalMessage = document.getElementById('modal-message');
+        const modalOkButton = document.getElementById('modal-ok-button');
+        const customTextInput = document.getElementById('custom-text-input');
+        const loadCustomTextButton = document.getElementById('load-custom-text-button');
+        const customSubtitleInput = document.getElementById('custom-subtitle-input');
+
+        // Shuffle the initial array
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        shuffle(currentItems);
+
+        // Show a custom modal message instead of alert()
+        function showModal(message) {
+            modalMessage.textContent = message;
+            modal.style.display = 'flex';
+        }
+
+        modalOkButton.addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+
+        // Function to display the next item in the current list
+        function showNextItem() {
+            if (!isPlaying || currentItems.length === 0) {
+                if (currentItems.length === 0) {
+                    toggleAnimation(); // Stop the game if the list is empty
+                    currentItemText.textContent = '清單中沒有項目';
+                }
+                return;
+            }
+
+            // Get the current item from the shuffled list
+            const currentItem = currentItems[currentIndex];
+            const textToDisplay = typeof currentItem === 'string' ? currentItem : currentItem.text;
+
+            // Update display with fade-in effect
+            currentItemText.classList.remove('fade-in');
+            void currentItemText.offsetWidth; // Trigger reflow to restart animation
+            currentItemText.textContent = textToDisplay;
+            currentItemText.classList.add('fade-in');
+
+            // Move to the next item, loop if at the end
+            currentIndex = (currentIndex + 1) % currentItems.length;
+
+            // Get user-defined delay
+            const delay = parseFloat(delayInput.value) * 1000;
+            if (isNaN(delay) || delay < 1000) {
+                delayInput.value = 3;
+                timeoutId = setTimeout(showNextItem, 3000);
+            } else {
+                timeoutId = setTimeout(showNextItem, delay);
+            }
+        }
+
+        // Toggle game animation (play/pause)
+        function toggleAnimation() {
+            isPlaying = !isPlaying;
+            if (isPlaying) {
+                startButton.textContent = '停止遊戲';
+                showNextItem();
+            } else {
+                startButton.textContent = '開始遊戲';
+                clearTimeout(timeoutId);
+                currentItemText.textContent = '遊戲暫停';
+            }
+        }
+
+        // Function to fetch a new item from the API
+        async function addNewItem() {
+            const buttonText = document.getElementById('add-button-text');
+            buttonText.textContent = '新增中...';
+            loadingSpinner.classList.remove('hidden');
+            addNewButton.disabled = true;
+
+            const existingItems = defaultItems.map(item => item.text).join(', ');
+            
+            let retryCount = 0;
+            const maxRetries = 5;
+            const prompt = `提供一個新的、常見的、適合跟長輩玩的物品，並判斷它是否可食用。這個物品不應該出現在以下列表中：${existingItems}。請以 JSON 格式回應，包含兩個鍵：'text'（物品名稱，繁體中文）和 'isEdible'（布林值，如果可食用則為 true，否則為 false）。`;
+            const payload = {
+                contents: [
+                    {
+                        role: "user",
+                        parts: [
+                            { text: prompt }
+                        ]
+                    }
+                ],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "text": { "type": "STRING" },
+                            "isEdible": { "type": "BOOLEAN" }
+                        },
+                        "propertyOrdering": ["text", "isEdible"]
+                    }
+                }
+            };
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            while (retryCount < maxRetries) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (!response.ok) {
+                        if (response.status === 429) {
+                            const delay = Math.pow(2, retryCount) * 1000;
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            retryCount++;
+                            continue;
+                        } else {
+                            throw new Error(`API error: ${response.statusText}`);
+                        }
+                    }
+
+                    const result = await response.json();
+                    
+                    if (result.candidates && result.candidates.length > 0 && result.candidates[0].content) {
+                        const jsonText = result.candidates[0].content.parts[0].text;
+                        const parsedJson = JSON.parse(jsonText);
+                        
+                        if (parsedJson.text && typeof parsedJson.isEdible === 'boolean') {
+                            defaultItems.push(parsedJson);
+                            currentItems = [...defaultItems]; // Update the current list
+                            showModal(`已新增新項目: ${parsedJson.text}`);
+                            shuffle(currentItems);
+                            break;
+                        } else {
+                            throw new Error("Invalid JSON format from API.");
+                        }
+                    } else {
+                        throw new Error("API response is empty.");
+                    }
+                } catch (error) {
+                    console.error("Error generating new item:", error);
+                    showModal("新增項目時發生錯誤，請稍後再試。");
+                    break;
+                }
+            }
+            
+            buttonText.textContent = '新增新項目';
+            loadingSpinner.classList.add('hidden');
+            addNewButton.disabled = false;
+        }
+
+        // Function to load a list of words from a custom text input
+        function loadCustomText() {
+            const text = customTextInput.value.trim();
+            if (text === '') {
+                showModal('請輸入一些文字！');
+                return;
+            }
+
+            // Split the text by common delimiters (space, comma, Chinese comma, and caesura)
+            const words = text.split(/[\s,，、]+/g).filter(word => word !== '');
+
+            if (words.length > 0) {
+                // Update the current item list with the custom words
+                currentItems = words;
+                shuffle(currentItems);
+                currentIndex = 0;
+                gameModeText.textContent = '正在播放您的自訂文字';
+                
+                // Stop any existing animation and start with the new list
+                if (isPlaying) {
+                    clearTimeout(timeoutId);
+                }
+                currentItemText.textContent = '點擊開始播放自訂文字';
+                startButton.textContent = '開始遊戲';
+                isPlaying = false;
+            } else {
+                showModal('找不到任何有效的詞彙。');
+            }
+        }
+
+        // Function to reset the game to the default edible/non-edible list
+        function resetGame() {
+            clearTimeout(timeoutId);
+            isPlaying = false;
+            startButton.textContent = '開始遊戲';
+            
+            currentItems = [...defaultItems];
+            shuffle(currentItems);
+            currentIndex = 0;
+            
+            currentItemText.textContent = '點擊下方按鈕開始';
+            gameModeText.textContent = customSubtitleInput.value || '請輸入判斷關鍵';
+            customTextInput.value = '';
+            showModal('遊戲已重設為預設模式。');
+        }
+        
+        // Dynamically update the game mode text as user types in the subtitle input
+        customSubtitleInput.addEventListener('input', (e) => {
+            gameModeText.textContent = e.target.value || '請輸入判斷關鍵';
+        });
+
+        // Event listeners
+        startButton.addEventListener('click', toggleAnimation);
+        addNewButton.addEventListener('click', addNewItem);
+        loadCustomTextButton.addEventListener('click', loadCustomText);
+        resetButton.addEventListener('click', resetGame);
+
+    </script>
+</body>
+</html>
